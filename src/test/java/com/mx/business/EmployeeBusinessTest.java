@@ -1,126 +1,164 @@
-package test.java.com.mx.business;
+package com.mx.business;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
-
-import java.util.Arrays;
-import java.util.List;
-
+import com.mx.dto.EmployeeRequestDto;
+import com.mx.dto.EmployeeResponseDto;
+import com.mx.dto.EmployeeUpdateDto;
+import com.mx.entity.EmployeeEntity;
+import com.mx.exceptions.EmployeeNotFoundException;
+import com.mx.repository.EmployeeRepository;
+import jakarta.ws.rs.BadRequestException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.mx.business.EmpleadoBusiness;
-import com.mx.entity.Empleado;
-import com.mx.repository.EmpleadoRepository;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
 
-import io.quarkus.hibernate.orm.panache.PanacheQuery;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
-import java.lang.reflect.Field;
+@ExtendWith(MockitoExtension.class)
+class EmployeeBusinessTest {
 
-public class EmployeeBusinessTest {
+    @Mock
+    EmployeeRepository employeeRepository;
 
-    private EmployeeBusiness employeeBusiness;
-    private EmployeeRepository employeeRepository;
+    @InjectMocks
+    EmployeeBusiness employeeBusiness;
+
+    private EmployeeEntity sampleEntity;
 
     @BeforeEach
-    public void setup() throws Exception {
-        employeeBusiness = new EmployeeBusiness();
-        employeeRepository = Mockito.mock(EmployeeRepository.class);
-
-        // inject mock repository via reflection
-        Field repoField = EmployeeBusiness.class.getDeclaredField("employeeRepository");
-        repoField.setAccessible(true);
-        repoField.set(employeeBusiness, employeeRepository);
+    void setUp() {
+        sampleEntity = new EmployeeEntity();
+        sampleEntity.id = 1L;
+        sampleEntity.firstName = "David";
+        sampleEntity.middleName = "Candelario";
+        sampleEntity.lastName = "Zúñiga";
+        sampleEntity.secondLastName = "Pérez";
+        sampleEntity.age = 32;
+        sampleEntity.gender = "Male";
+        sampleEntity.birthDate = LocalDate.of(1994, 5, 15);
+        sampleEntity.position = "Senior Java Developer";
+        sampleEntity.createdAt = LocalDateTime.now();
+        sampleEntity.active = true;
     }
 
     @Test
-    public void testGetAllEmpleados() {
-        EmployeeEntity e1 = new EmployeeEntity();
-        e1.EmployeeId = 1;
-        EmployeeEntity e2 = new EmployeeEntity();
-        e2.EmployeeId = 2;
-        List<EmployeeEntity> listado = Arrays.asList(e1, e2);
+    void testGetAllEmployees_Success() {
+        when(employeeRepository.listAll()).thenReturn(List.of(sampleEntity));
 
-        when(employeeRepository.listAll()).thenReturn(listado);
-
-        List<EmployeeEntity> result = employeeBusiness.getAllEmpleados();
+        List<EmployeeResponseDto> result = employeeBusiness.getAllEmployees();
 
         assertNotNull(result);
-        assertEquals(2, result.size());
-        assertEquals(1, result.get(0).EmployeeId);
+        assertEquals(1, result.size());
+        assertEquals("David", result.getFirst().firstName());
+        verify(employeeRepository, times(1)).listAll();
     }
 
     @Test
-    public void testGetEmpleadoById() {
-        Long id = 100L;
-        EmployeeEntity e = new EmployeeEntity();
-        e.EmployeeId = 100;
+    void testGetEmployeeById_Success() {
+        when(employeeRepository.findByIdOptional(1L)).thenReturn(Optional.of(sampleEntity));
 
-        @SuppressWarnings("unchecked")
-        PanacheQuery<EmployeeEntity> mockQuery = Mockito.mock(PanacheQuery.class);
-        when(employeeRepository.find("EmployeeId", id)).thenReturn(mockQuery);
-        when(mockQuery.firstResult()).thenReturn(e);
-
-        EmployeeEntity result = employeeBusiness.getEmpleadoById(id);
+        EmployeeResponseDto result = employeeBusiness.getEmployeeById(1L);
 
         assertNotNull(result);
-        assertEquals(100, result.EmployeeId);
+        assertEquals(1L, result.id());
+        assertEquals("David", result.firstName());
     }
 
     @Test
-    public void testCreateEmpleado() {
-        EmployeeEntity e = new EmployeeEntity();
-        e.EmployeeId = 5;
-        doNothing().when(employeeRepository).persist(e);
+    void testGetEmployeeById_NotFound() {
+        when(employeeRepository.findByIdOptional(99L)).thenReturn(Optional.empty());
 
-        EmployeeEntity created = employeeBusiness.createEmpleado(e);
-
-        assertSame(e, created);
-        verify(employeeRepository, times(1)).persist(e);
+        assertThrows(EmployeeNotFoundException.class, () -> employeeBusiness.getEmployeeById(99L));
     }
 
     @Test
-    public void testActualizarEmpleado_existing() {
-        Long id = 10L;
-        EmployeeEntity existing = new EmployeeEntity();
-        existing.EmployeeId = 10;
-        existing.Name = "Juan";
+    void testSearchEmployeesByName_Success() {
+        when(employeeRepository.findByFirstNameContaining("car")).thenReturn(List.of(sampleEntity));
 
-        EmployeeEntity updated = new EmployeeEntity();
-        updated.EmployeeId = 10;
-        updated.Name = "Carlos";
+        List<EmployeeResponseDto> result = employeeBusiness.searchEmployeesByName("car");
 
-        when(employeeRepository.findById(id)).thenReturn(existing);
-
-        EmployeeEntity result = employeeBusiness.actualizarEmpleado(id, updated);
-
-        assertNotNull(result);
-        assertEquals("Carlos", result.Name);
+        assertFalse(result.isEmpty());
+        assertEquals("David", result.getFirst().firstName());
     }
 
     @Test
-    public void testActualizarEmpleado_notFound() {
-        Long id = 99L;
-        EmployeeEntity updated = new EmployeeEntity();
-        when(employeeRepository.findById(id)).thenReturn(null);
-
-        EmployeeEntity result = employeeBusiness.actualizarEmpleado(id, updated);
-
-        assertNull(result);
+    void testSearchEmployeesByName_BlankQueryThrowsException() {
+        assertThrows(BadRequestException.class, () -> employeeBusiness.searchEmployeesByName("   "));
+        verify(employeeRepository, never()).findByFirstNameContaining("   ");
     }
 
     @Test
-    public void testDeleteEmpleado() {
-        Long id = 7L;
-        EmployeeEntity existing = new EmployeeEntity();
-        existing.EmployeeId = 7;
+    void testCreateEmployees_Success() {
+        EmployeeRequestDto request = new EmployeeRequestDto(
+            "Ana", "Maria", "Lopez", "Ruiz",
+            28, "Female", LocalDate.of(1998, 3, 10),
+            "Backend Developer", true
+        );
 
-        when(employeeRepository.findById(id)).thenReturn(existing);
-        doNothing().when(employeeRepository).delete(existing);
+        doNothing().when(employeeRepository).persist(anyList());
 
-        employeeBusiness.deleteEmpleado(id);
+        List<EmployeeResponseDto> created = employeeBusiness.createEmployees(List.of(request));
 
-        verify(employeeRepository, times(1)).delete(existing);
+        assertEquals(1, created.size());
+        assertEquals("Ana", created.getFirst().firstName());
+        verify(employeeRepository, times(1)).persist(anyList());
+    }
+
+    @Test
+    void testUpdateEmployee_PartialSuccess() {
+        EmployeeUpdateDto updateDTO = new EmployeeUpdateDto(
+            null, null, null, null,
+            33, null, null, "Lead Java Architect", null
+        );
+
+        when(employeeRepository.findByIdOptional(1L)).thenReturn(Optional.of(sampleEntity));
+
+        EmployeeResponseDto updated = employeeBusiness.updateEmployee(1L, updateDTO);
+
+        assertEquals("David", updated.firstName()); // Preserved
+        assertEquals(33, updated.age()); // Updated
+        assertEquals("Lead Java Architect", updated.position()); // Updated
+    }
+
+    @Test
+    void testUpdateEmployee_NotFound() {
+        EmployeeUpdateDto updateDTO = new EmployeeUpdateDto(
+            null, null, null, null, null, null, null, "Tech Lead", null
+        );
+        when(employeeRepository.findByIdOptional(99L)).thenReturn(Optional.empty());
+
+        assertThrows(EmployeeNotFoundException.class, () -> employeeBusiness.updateEmployee(99L, updateDTO));
+    }
+
+    @Test
+    void testDeleteEmployee_Success() {
+        when(employeeRepository.deleteById(1L)).thenReturn(true);
+
+        employeeBusiness.deleteEmployee(1L);
+
+        verify(employeeRepository, times(1)).deleteById(1L);
+    }
+
+    @Test
+    void testDeleteEmployee_NotFound() {
+        when(employeeRepository.deleteById(99L)).thenReturn(false);
+
+        assertThrows(EmployeeNotFoundException.class, () -> employeeBusiness.deleteEmployee(99L));
     }
 }
