@@ -6,6 +6,8 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Past;
 import jakarta.validation.constraints.Size;
+import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 import java.time.LocalDate;
 
@@ -23,13 +25,18 @@ public record EmployeeUpdateDto(
     @Size(max = 100, message = "Second last name must not exceed 100 characters")
     String secondLastName,
 
+    @Min(value = 18, message = "Age must be at least 18")
+    @Max(value = 100, message = "Age must not exceed 100")
     Integer age,
 
+    @Size(min = 1, max = 20, message = "Gender must be between 1 and 20 characters")
     String gender,
 
     @Past(message = "Birth date must be in the past")
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "dd-MM-yyyy")
+    @Schema(type = SchemaType.STRING, pattern = "dd-MM-yyyy", example = "15-05-1994")
     LocalDate birthDate,
+
 
     @Size(min = 1, max = 150, message = "Position must be between 1 and 150 characters")
     String position,

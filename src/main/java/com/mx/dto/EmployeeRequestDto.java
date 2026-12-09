@@ -2,10 +2,7 @@ package com.mx.dto;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.mx.entity.EmployeeEntity;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Past;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.*;
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
@@ -28,6 +25,8 @@ public record EmployeeRequestDto(
     String secondLastName,
 
     @NotNull(message = "Age is required")
+    @Min(value = 18, message = "Age must be at least 18")
+    @Max(value = 100, message = "Age must not exceed 100")
     Integer age,
 
     @NotBlank(message = "Gender is required")
@@ -37,7 +36,7 @@ public record EmployeeRequestDto(
     @NotNull(message = "Birth date is required")
     @Past(message = "Birth date must be in the past")
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "dd-MM-yyyy")
-    @Schema(type = SchemaType.STRING, pattern = "dd-MM-yyyy", example = "15-05-1998")
+    @Schema(type = SchemaType.STRING, pattern = "dd-MM-yyyy", example = "15-05-1994")
     LocalDate birthDate,
 
     @NotBlank(message = "Position is required")
